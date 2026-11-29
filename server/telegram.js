@@ -7,6 +7,7 @@
 // The bot never asks for API keys or passwords in chat.
 import { readback } from './engine.js';
 import { BROKERS, OWNER } from './accounts.js';
+import { SNAP_BROKERS } from './snaptrade.js';
 
 const HELP = [
   'Bell: the US market open on Even G2 (paper trading)',
@@ -43,7 +44,7 @@ export function startTelegram({ token, accounts, store }) {
     const rows = BROKERS.map((b) => {
       const usable = accounts.canUse(userId, b.id);
       const mark = b.id === current ? '● ' : '';
-      const tail = usable ? '' : b.status === 'owner' ? ' · soon' : ' · join waitlist';
+      const tail = usable ? '' : b.status === 'snaptrade' ? ' · Connect' : b.status === 'owner' ? ' · soon' : ' · join waitlist';
       return [{ text: `${mark}${b.label}${tail}`, callback_data: `cx:${b.id}` }];
     });
     return {
@@ -142,9 +143,28 @@ export function startTelegram({ token, accounts, store }) {
         await api('editMessageText', { chat_id: chat, message_id: cb.message.message_id, text: m.text, ...m.extra });
         return send(chat, b.id === 'demo' ? 'Demo account ready: $100k of simulated money. Try /board or "buy 5 AMD".' : `Connected to ${b.label}. Try /pos.`);
       }
+      if (b.status === 'snaptrade') {
+        await api('answerCallbackQuery', { callback_query_id: cb.id });
+        let url = null;
+        try { url = await accounts.snapStart(userId, b.id); } catch (e) { return send(chat, `Couldn't open the ${b.label} sign-in: ${e.message}`); }
+        const done = [{ text: `✅ I've signed in`, callback_data: `sx:${b.id}` }];
+        const kb = url ? [[{ text: `🔗 Sign in to ${b.label}`, url }], done] : [[{ text: `🔗 Sign in to ${b.label} (sandbox)`, callback_data: `sx:${b.id}` }]];
+        const trade = SNAP_BROKERS[b.id].trade ? 'You can view positions and place orders (each one still needs read-back + your tap).' : 'View-only: positions and P&L. This broker doesn\'t allow trading through SnapTrade.';
+        return send(chat, `Connect ${b.label}\n\nYou sign in on ${b.label}'s own page through SnapTrade. Bell never sees your password.\n${trade}${url ? '' : '\n\nSandbox mode: no SnapTrade keys on this server, so the sign-in is simulated with demo data.'}`, { reply_markup: { inline_keyboard: kb } });
+      }
       const { isNew, count } = store.joinWaitlist(b.id, userId);
       await api('answerCallbackQuery', { callback_query_id: cb.id, text: isNew ? 'Added to the waitlist' : 'Already on the waitlist' });
       return send(chat, `${b.label} is coming soon. You're on the waitlist (${count} ${count === 1 ? 'trader' : 'traders'} so far) and we'll message you here when it's live.\n\nUntil then you're on: ${labelOf(accounts.brokerOf(userId))}.`);
+    }
+
+    if (act === 'sx') {
+      const b = BROKERS.find((x) => x.id === arg);
+      if (!b || b.status !== 'snaptrade') return api('answerCallbackQuery', { callback_query_id: cb.id });
+      let r;
+      try { r = await accounts.snapFinish(userId, b.id); } catch (e) { r = { ok: false, error: e.message }; }
+      await api('answerCallbackQuery', { callback_query_id: cb.id, text: r.ok ? `Connected: ${b.label}` : 'Not linked yet' });
+      if (!r.ok) return send(chat, r.error);
+      return send(chat, `Connected to ${b.label}${r.sandbox ? ' (sandbox, demo data)' : ''}. ${r.tradable ? 'Try /pos or type "buy 5 AMD".' : 'View-only: try /pos and /board.'}`);
     }
 
     const engine = accounts.engine(userId);

@@ -75,3 +75,36 @@ test('each Telegram user gets their own account; waitlist for unwired brokers', 
   assert.equal(accounts.userIdForTelegram(owner), OWNER);
   assert.ok(to(owner).some((t) => t.includes('owner account')));
 });
+
+test('Connect via SnapTrade (sandbox): Robinhood trades, Fidelity is view-only', async () => {
+  const carol = { id: 444, first_name: 'Carol', username: 'carol' };
+  const dan = { id: 555, first_name: 'Dan', username: 'dan' };
+  const tg = fakeTelegram([
+    tap(1, carol, 'cx:robinhood'),
+    tap(2, carol, 'sx:robinhood'),
+    msg(3, carol, 'buy 5 AMD'),
+    tap(4, dan, 'cx:fidelity'),
+    tap(5, dan, 'sx:fidelity'),
+    msg(6, dan, 'buy 5 AMD'),
+  ]);
+  const store = new Store(join(mkdtempSync(join(tmpdir(), 'bell-')), 'store.json'));
+  const accounts = new Accounts({ store, env: {} });
+  const stop = startTelegram({ token: 'x', accounts, store });
+  await new Promise((r) => setTimeout(r, 3000));
+  stop();
+  tg.restore();
+  const to = (u) => tg.sent.filter((s) => s.chat_id === u.id);
+
+  // the Connect message carries a sign-in button and says Bell never sees the password
+  const connect = to(carol).find((s) => s.text.startsWith('Connect Robinhood'));
+  assert.ok(connect?.text.includes('never sees your password'));
+  assert.equal(connect.reply_markup.inline_keyboard[0][0].callback_data, 'sx:robinhood');
+
+  assert.equal(accounts.brokerOf('tg:444'), 'robinhood');
+  assert.ok(to(carol).some((s) => s.text.startsWith('BUY 5 AMD') && s.reply_markup), 'Robinhood can trade');
+
+  assert.equal(accounts.brokerOf('tg:555'), 'fidelity');
+  assert.ok(to(dan).some((s) => s.text.includes('View-only')));
+  assert.ok(!to(dan).some((s) => s.text.startsWith('BUY 5 AMD') && s.reply_markup), 'Fidelity cannot trade');
+  assert.ok(to(dan).some((s) => /view-only/i.test(s.text) && s.text.includes('Connect a broker')));
+});

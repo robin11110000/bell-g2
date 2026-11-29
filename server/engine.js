@@ -75,6 +75,7 @@ export class Engine {
   }
 
   async #prepare(text) {
+    if (this.broker.readOnly) return { ok: false, error: 'This account is view-only. Connect a broker that allows trading.', heard: text };
     const held = await this.heldMap();
     const parsed = parseIntent(text, { watchlist: this.store.get('watchlist'), positions: held });
     if (!parsed.ok) return { ok: false, error: parsed.error, heard: text };

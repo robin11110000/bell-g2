@@ -74,6 +74,7 @@ export function withBinance(inner, env = process.env) {
     ? new BinanceTestnet({ key: env.BINANCE_TESTNET_KEY, secret: env.BINANCE_TESTNET_SECRET }) : null;
   return {
     name: inner.name,
+    readOnly: !!inner.readOnly,
     crypto: testnet ? 'binance-testnet' : 'binance-data',
     async snapshots(symbols) {
       const [stocks, crypto] = await Promise.all([
