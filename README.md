@@ -9,6 +9,7 @@ The first 30 minutes after the US open are when retail traders are most glued to
 - **Speak an order:** hold the temple or ring and say *"buy 10 NVDA limit 5 under"*, *"sell half my Tesla"*, *"close AMD"* or *"buy 2k worth of AMD"*.
 - **Read back, then one tap:** the glasses show `BUY 10 NVDA LMT 176.20 · ~$1,762 · loss room $412`. A tap confirms and a double tap cancels. Nothing is sent without that tap, and an unconfirmed order expires after 45 s.
 - **Daily loss cap:** once you are down your cap for the day, Bell blocks new risk and only lets you reduce positions. It shows "loss room" at all times.
+- **Telegram ↔ glasses:** type an order in Telegram and the read-back pops up on your glasses, waiting for one tap.
 - **Telegram companion:** set your watchlist, cap and price alerts from Telegram, type orders in chat with Confirm and Cancel buttons, and get fills, alerts and loss-cap warnings. Telegram still reaches you when the glasses app is closed, which G2 can't do.
 - **Stocks and crypto on one board:** BTC and ETH come live from **Binance** next to your stocks.
 - **Paper trading only:** a $100k demo account by default, with no keys needed. Crypto orders fill at the live Binance price. Connect **Interactive Brokers** (paper), Binance Spot Testnet or Alpaca paper when you have keys.
@@ -40,11 +41,19 @@ We list exactly what is verified, so nothing here is overstated.
 | **Telegram** | Companion bot: per-user accounts, `/connect`, watchlist, loss cap, alerts, orders with a confirm button, notifications | **Working**, tested live and in `test/telegram.test.js` |
 | Alpaca (extra) | US stock quotes and paper orders | Implemented; optional |
 
-**Not verified yet:** voice on real G2 hardware (speech-to-text needs a Whisper-compatible key), and running on physical glasses. The app uses the official Even Hub SDK 0.0.16 and was exercised in the browser preview.
+**Verified in the official Even Hub simulator** (0.9.5, automation API): board, detail, list scrolling, hold-to-talk mic capture, read-back, confirm, the Binance crypto fill, the risk block and positions. `scripts/sim-e2e.mjs` replays the whole flow and saves every glasses frame. It caught two real bugs, which are fixed: a page re-create after a WebView reload, and the click index after scrolling.
 
-| Confirm an order | Positions |
+**Demo video:** [docs/demo.webm](docs/demo.webm), recorded from the simulator's glasses framebuffer.
+
+**Not verified yet:** speech-to-text end to end (needs a Whisper-compatible key; the mic audio does reach the app in the simulator), and physical G2 hardware.
+
+Screens captured from the official Even Hub simulator:
+
+| Board | Read-back before sending |
 |---|---|
-| ![confirm](docs/confirm.png) | ![positions](docs/positions.png) |
+| ![board](docs/sim-board.png) | ![confirm](docs/sim-confirm.png) |
+| **Crypto filled at the Binance price** | **Risk guard** |
+| ![filled](docs/sim-filled.png) | ![risk](docs/sim-risk.png) |
 
 ## Why it fits G2
 
@@ -106,7 +115,7 @@ Open http://localhost:5173 for the browser preview. Enter is tap, Backspace is d
 
 **On real G2:** run `npm run qr` and scan the code with the Even app. The phone must be able to reach your backend. Put its URL in `app.json` → `permissions[network].whitelist` and in `VITE_API_BASE`.
 
-**Package for Even Hub:** `npm run pack` writes `bell.ehpk`.
+**Package for Even Hub:** `npm run pack` writes `bell.ehpk`. A prebuilt copy is at [docs/bell.ehpk](docs/bell.ehpk).
 
 ### Going live with real data
 

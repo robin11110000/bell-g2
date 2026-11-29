@@ -57,7 +57,10 @@ const routes = {
   'GET /api/board': () => glasses().board(),
   'GET /api/positions': () => glasses().positionsView(),
   'GET /api/events': (req, url) => ({ events: glasses().eventsSince(Number(url.searchParams.get('since') || 0)) }),
-  'POST /api/prepare': async (req) => glasses().prepare(String((await json(req)).text || '').slice(0, 200)),
+  'POST /api/prepare': async (req) => {
+    const b = await json(req);
+    return glasses().prepare(String(b.text || '').slice(0, 200), { push: !!b.push });
+  },
   'POST /api/voice': async (req) => {
     const pcm = await readBody(req, MAX_AUDIO_BYTES);
     if (pcm.length < 3200) return { ok: false, error: 'Too short. Hold and speak.' };

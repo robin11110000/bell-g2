@@ -64,7 +64,17 @@ export class Engine {
   }
 
   /** Phrase -> priced, risk-checked order waiting for one confirming tap. */
-  async prepare(text) {
+  /**
+   * @param {string} text
+   * @param {{ push?: boolean }} opts push: also show the confirm card on the glasses
+   */
+  async prepare(text, opts = {}) {
+    const res = await this.#prepare(text);
+    if (opts.push && !res.dismissed) this.emit({ type: 'prepared', text: res.ok ? res.readback : res.error, prep: res });
+    return res;
+  }
+
+  async #prepare(text) {
     const held = await this.heldMap();
     const parsed = parseIntent(text, { watchlist: this.store.get('watchlist'), positions: held });
     if (!parsed.ok) return { ok: false, error: parsed.error, heard: text };
@@ -77,7 +87,8 @@ export class Engine {
     if (!risk.ok) return { ok: false, error: risk.reason, heard: text, order };
     const id = randomUUID().slice(0, 8);
     this.pending.set(id, { order, expires: Date.now() + CONFIRM_TTL_MS });
-    return { ok: true, id, heard: text, order, last: snap.last, lossRoom: risk.lossRoom, readback: readback(order), expiresInS: CONFIRM_TTL_MS / 1000 };
+    const prep = { ok: true, id, heard: text, order, last: snap.last, lossRoom: risk.lossRoom, readback: readback(order), expiresInS: CONFIRM_TTL_MS / 1000 };
+    return prep;
   }
 
   async confirm(id) {

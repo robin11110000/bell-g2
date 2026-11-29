@@ -33,6 +33,7 @@ export function startTelegram({ token, accounts, store }) {
   accounts.onEvent((userId, e) => {
     const chat = store.user(userId).get('chatId');
     if (!chat) return;
+    if (e.type === 'prepared') return;
     const icon = { alert: '🔔', fill: '✅', order: '📨', risk: '⚠️' }[e.type] || '•';
     send(chat, `${icon} ${e.text}`).catch(() => {});
   });
@@ -117,7 +118,8 @@ export function startTelegram({ token, accounts, store }) {
       }
       default: {
         if (cmd.startsWith('/')) return send(chat, HELP);
-        const prep = await engine.prepare(text);
+        // The owner also gets the confirm card on their glasses.
+        const prep = await engine.prepare(text, { push: userId === OWNER });
         if (!prep.ok) return send(chat, prep.dismissed ? 'OK, nothing sent.' : `✋ ${prep.error}`);
         return send(chat, `${readback(prep.order)}\n≈ $${prep.order.estValue.toFixed(0)} · ${labelOf(accounts.brokerOf(userId))} · loss room $${prep.lossRoom.toFixed(0)}\nConfirm within ${prep.expiresInS}s`, {
           reply_markup: { inline_keyboard: [[{ text: '✅ Confirm', callback_data: `ok:${prep.id}` }, { text: '✖ Cancel', callback_data: `no:${prep.id}` }]] },

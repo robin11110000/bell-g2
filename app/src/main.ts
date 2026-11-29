@@ -231,6 +231,20 @@ async function pollEvents() {
       lastEventAt = Math.max(lastEventAt, e.at);
       log(`${e.type}: ${e.text}`);
       if (e.type === 'order') continue; // already shown on the confirm flow
+      if (e.type === 'prepared' && e.prep && !e.prep.ok) {
+        const from = screen.name === 'confirm' || screen.name === 'listening' || screen.name === 'thinking' || screen.name === 'message' ? screen.from : screen;
+        await show({ name: 'message', text: `${e.prep.error}${e.prep.heard ? `
+
+heard: "${e.prep.heard.slice(0, 50)}"` : ''}`, from });
+        continue;
+      }
+      if (e.type === 'prepared' && e.prep?.ok) {
+        // An order typed in Telegram (or elsewhere) waits for a tap on the glasses.
+        const from = screen.name === 'confirm' || screen.name === 'listening' || screen.name === 'thinking' || screen.name === 'message' ? screen.from : screen;
+        log(`from Telegram: ${e.prep.readback}`);
+        await show({ name: 'confirm', prep: e.prep, from });
+        continue;
+      }
       banner = { text: e.text, until: Date.now() + 8000 };
       if (!['listening', 'thinking', 'confirm'].includes(screen.name)) await g.footer(footerFor(screen));
     }

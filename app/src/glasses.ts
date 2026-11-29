@@ -62,6 +62,8 @@ class EvenGlasses implements Glasses {
   private started = false;
   private listeners: ((i: Input) => void)[] = [];
   private micHandler: ((c: Uint8Array) => void) | null = null;
+  /** Last highlighted list row: click events do not always carry the index. */
+  private selected = 0;
 
   constructor(private bridge: EvenAppBridge) {
     bridge.onEvenHubEvent((e) => {
@@ -71,7 +73,8 @@ class EvenGlasses implements Glasses {
       if (!ev) return;
       // CLICK_EVENT is enum 0 and protobuf may omit it, so a missing type means click.
       const t = ev.eventType ?? OsEventTypeList.CLICK_EVENT;
-      const index = e.listEvent?.currentSelectItemIndex;
+      if (e.listEvent?.currentSelectItemIndex != null) this.selected = e.listEvent.currentSelectItemIndex;
+      const index = e.listEvent ? this.selected : undefined;
       switch (t) {
         case OsEventTypeList.CLICK_EVENT: return this.emit({ kind: 'click', index });
         case OsEventTypeList.DOUBLE_CLICK_EVENT: return this.emit({ kind: 'double' });
@@ -94,6 +97,7 @@ class EvenGlasses implements Glasses {
   }
 
   async render(p: Page) {
+    if (p.list) this.selected = 0;
     const textObject: any[] = [
       { xPosition: 0, yPosition: 0, width: W, height: 34, containerID: HEADER.id, containerName: HEADER.name, content: p.header, isEventCapture: 0, zOrderIndex: 1 },
       { xPosition: 0, yPosition: 254, width: W, height: 34, containerID: FOOTER.id, containerName: FOOTER.name, content: p.footer, textColor: 2, isEventCapture: 0, zOrderIndex: 3 },
@@ -111,11 +115,14 @@ class EvenGlasses implements Glasses {
     const page = { containerTotalNum: textObject.length + listObject.length, textObject, listObject, menuObject: { menuItems: MENU } };
     if (!this.started) {
       const r = await this.bridge.createStartUpPageContainer(page as any);
-      this.started = r === StartUpPageCreateResult.success;
-      if (!this.started) console.warn('[bell] startup page failed', r);
-    } else {
-      await this.bridge.rebuildPageContainer(page as any);
+      this.started = true;
+      if (r === StartUpPageCreateResult.success) return;
+      // A startup page can only be created once per session. After a WebView
+      // reload it already exists, so rebuild it instead.
+      console.warn('[bell] startup page exists or failed, rebuilding', r);
     }
+    const ok = await this.bridge.rebuildPageContainer(page as any);
+    if (!ok) console.warn('[bell] rebuild failed');
   }
 
   async footer(text: string) {

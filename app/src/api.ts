@@ -12,7 +12,7 @@ export type Order = { side: 'buy' | 'sell'; symbol: string; qty: number; type: '
 export type Prepared =
   | { ok: true; id: string; heard: string; order: Order; last: number; lossRoom: number; readback: string; expiresInS: number }
   | { ok: false; error?: string; heard?: string; dismissed?: boolean };
-export type BellEvent = { id: string; type: 'alert' | 'fill' | 'order' | 'risk'; text: string; at: number };
+export type BellEvent = { id: string; type: 'alert' | 'fill' | 'order' | 'risk' | 'prepared'; text: string; at: number; prep?: Prepared };
 
 export class Api {
   constructor(public base: string, public token = '') {}
