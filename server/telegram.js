@@ -1,13 +1,17 @@
 // Telegram companion bot (long polling, no dependencies).
-// - Set up the glasses from your phone: /watch, /unwatch, /cap, /alert
-// - Type an order in chat; confirm with an inline button (same risk checks)
-// - Get fills, alerts and loss-cap warnings even when the glasses app is closed
+// Every Telegram user gets their own Bell account:
+//   - /connect picks a broker (demo now; Alpaca for the owner; IBKR, Schwab... waitlist)
+//   - set the glasses up from the phone: /watch, /unwatch, /cap, /alert
+//   - type an order in chat; confirm with an inline button (same risk checks)
+//   - fills, alerts and loss-cap warnings arrive here even when the glasses app is closed
+// The bot never asks for API keys or passwords in chat.
 import { readback } from './engine.js';
+import { BROKERS, OWNER } from './accounts.js';
 
 const HELP = [
-  'Bell: your US market open on Even G2 (paper trading)',
-  'Shared demo: everyone here trades one simulated portfolio.',
+  'Bell: the US market open on Even G2 (paper trading)',
   '',
+  '/connect: choose your broker account',
   '/board: watchlist movers and earnings',
   '/pos: positions and P&L',
   '/watch NVDA AMD: add to watchlist',
@@ -19,41 +23,61 @@ const HELP = [
   'Or just type an order: "buy 10 NVDA limit 5 under"',
 ].join('\n');
 
-export function startTelegram({ token, engine, store }) {
+export function startTelegram({ token, accounts, store }) {
   const api = (method, body) => fetch(`https://api.telegram.org/bot${token}/${method}`, {
     method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body),
   }).then((r) => r.json());
-
-  const allowed = (process.env.TELEGRAM_ALLOWED_USER || '').trim();
   const send = (chat_id, text, extra = {}) => api('sendMessage', { chat_id, text, ...extra });
 
-  // Shared demo: everyone who has used the bot gets fills, alerts and risk warnings.
-  const chats = () => store.get('telegramChats') || [];
-  const subscribe = (chat) => {
-    if (!chats().includes(chat)) store.set('telegramChats', [...chats(), chat].slice(-200));
-  };
-  engine.onEvent((e) => {
+  // Notifications go to the chat of the account they belong to.
+  accounts.onEvent((userId, e) => {
+    const chat = store.user(userId).get('chatId');
+    if (!chat) return;
     const icon = { alert: '🔔', fill: '✅', order: '📨', risk: '⚠️' }[e.type] || '•';
-    for (const chat of chats()) send(chat, `${icon} ${e.text}`).catch(() => {});
+    send(chat, `${icon} ${e.text}`).catch(() => {});
   });
+
+  function connectMenu(userId) {
+    const current = accounts.brokerOf(userId);
+    const rows = BROKERS.map((b) => {
+      const usable = accounts.canUse(userId, b.id);
+      const mark = b.id === current ? '● ' : '';
+      const tail = usable ? '' : b.status === 'owner' ? ' · soon' : ' · join waitlist';
+      return [{ text: `${mark}${b.label}${tail}`, callback_data: `cx:${b.id}` }];
+    });
+    return {
+      text: `Connected: ${labelOf(current)}\n\nPick the account Bell should use. Live brokers connect through the broker's own sign-in page. Bell never asks for passwords or API keys in chat.`,
+      extra: { reply_markup: { inline_keyboard: rows } },
+    };
+  }
 
   async function handle(msg) {
     const chat = msg.chat.id;
-    if (allowed && String(msg.from?.id) !== allowed && msg.from?.username !== allowed) {
-      return send(chat, 'This Bell server is private.');
-    }
-    subscribe(chat);
+    const userId = accounts.userIdForTelegram(msg.from || { id: chat });
+    const user = store.user(userId);
+    if (user.get('chatId') !== chat) user.set('chatId', chat);
+    if (!user.get('name')) user.set('name', msg.from?.first_name || null);
+    const engine = accounts.engine(userId);
+
     const text = (msg.text || '').trim();
     const [cmd, ...args] = text.split(/\s+/);
     switch (cmd.split('@')[0]) {
-      case '/start':
-        return send(chat, HELP);
+      case '/start': {
+        await send(chat, `Hi${msg.from?.first_name ? ' ' + msg.from.first_name : ''}! ${userId === OWNER ? 'This is your owner account, shared with your glasses.' : 'You have your own $100k demo account.'}\n\n${HELP}`);
+        const m = connectMenu(userId);
+        return send(chat, m.text, m.extra);
+      }
       case '/help':
         return send(chat, HELP);
+      case '/connect':
+      case '/account': {
+        const m = connectMenu(userId);
+        return send(chat, m.text, m.extra);
+      }
       case '/board': {
         const b = await engine.board();
         const lines = b.rows.map((r) => `${r.symbol.padEnd(5)} ${fmtPct(r.changePct).padStart(7)}  ${r.last.toFixed(2)}${r.earnings ? '  ER ' + (r.earnings.hour || '') : ''}`);
-        return send(chat, `<pre>${esc(`${b.market.toUpperCase()} · loss room $${b.account.lossRoom.toFixed(0)}\n` + lines.join('\n'))}</pre>`, { parse_mode: 'HTML' });
+        return send(chat, `<pre>${esc(`${b.market.toUpperCase()} · ${labelOf(accounts.brokerOf(userId))} · loss room $${Math.max(0, b.account.lossRoom).toFixed(0)}\n` + lines.join('\n'))}</pre>`, { parse_mode: 'HTML' });
       }
       case '/pos': {
         const p = await engine.positionsView();
@@ -62,39 +86,40 @@ export function startTelegram({ token, engine, store }) {
       }
       case '/watch': {
         const add = args.map((s) => s.toUpperCase().replace(/[^A-Z.]/g, '')).filter(Boolean);
-        const wl = [...new Set([...store.get('watchlist'), ...add])].slice(0, 12);
-        store.set('watchlist', wl);
+        const wl = [...new Set([...user.get('watchlist'), ...add])].slice(0, 12);
+        user.set('watchlist', wl);
         return send(chat, `Watching: ${wl.join(' ')}`);
       }
       case '/unwatch': {
         const rm = new Set(args.map((s) => s.toUpperCase()));
-        const wl = store.get('watchlist').filter((s) => !rm.has(s));
-        store.set('watchlist', wl);
+        const wl = user.get('watchlist').filter((s) => !rm.has(s));
+        user.set('watchlist', wl);
         return send(chat, `Watching: ${wl.join(' ') || '(empty)'}`);
       }
       case '/cap': {
         const n = Number(args[0]);
-        if (!(n >= 50 && n <= 5000)) return send(chat, `Daily loss cap is $${store.get('dailyLossCap')}. Usage: /cap 500 (50 to 5000)`);
-        store.set('dailyLossCap', n);
+        if (!(n >= 50 && n <= 5000)) return send(chat, `Daily loss cap is $${user.get('dailyLossCap')}. Usage: /cap 500 (50 to 5000)`);
+        user.set('dailyLossCap', n);
         return send(chat, `Daily loss cap set to $${n}. New risk is blocked once you are down that much today.`);
       }
       case '/alert': {
         const m = args.join(' ').match(/^([A-Za-z.]+)\s*([<>])\s*(\d+(?:\.\d+)?)$/);
         if (!m) return send(chat, 'Usage: /alert NVDA > 190');
-        const alerts = store.get('alerts');
+        const alerts = user.get('alerts');
+        if (alerts.filter((a) => !a.fired).length >= 20) return send(chat, 'Max 20 active alerts');
         alerts.push({ id: Date.now().toString(36), symbol: m[1].toUpperCase(), op: m[2], price: Number(m[3]), fired: false });
-        store.set('alerts', alerts);
+        user.set('alerts', alerts);
         return send(chat, `Alert set: ${m[1].toUpperCase()} ${m[2]} ${m[3]}`);
       }
       case '/alerts': {
-        const a = store.get('alerts').filter((x) => !x.fired);
+        const a = user.get('alerts').filter((x) => !x.fired);
         return send(chat, a.map((x) => `${x.symbol} ${x.op} ${x.price}`).join('\n') || 'No active alerts');
       }
       default: {
         if (cmd.startsWith('/')) return send(chat, HELP);
         const prep = await engine.prepare(text);
         if (!prep.ok) return send(chat, prep.dismissed ? 'OK, nothing sent.' : `✋ ${prep.error}`);
-        return send(chat, `${readback(prep.order)}\n≈ $${prep.order.estValue.toFixed(0)} · loss room $${prep.lossRoom.toFixed(0)}\nConfirm within ${prep.expiresInS}s`, {
+        return send(chat, `${readback(prep.order)}\n≈ $${prep.order.estValue.toFixed(0)} · ${labelOf(accounts.brokerOf(userId))} · loss room $${prep.lossRoom.toFixed(0)}\nConfirm within ${prep.expiresInS}s`, {
           reply_markup: { inline_keyboard: [[{ text: '✅ Confirm', callback_data: `ok:${prep.id}` }, { text: '✖ Cancel', callback_data: `no:${prep.id}` }]] },
         });
       }
@@ -102,12 +127,43 @@ export function startTelegram({ token, engine, store }) {
   }
 
   async function handleCallback(cb) {
-    const [act, id] = String(cb.data).split(':');
-    const res = act === 'ok' ? await engine.confirm(id) : engine.cancel(id);
+    const chat = cb.message.chat.id;
+    const userId = accounts.userIdForTelegram(cb.from);
+    const [act, arg] = String(cb.data).split(':');
+
+    if (act === 'cx') {
+      const b = BROKERS.find((x) => x.id === arg);
+      if (!b) return api('answerCallbackQuery', { callback_query_id: cb.id });
+      if (accounts.connect(userId, b.id)) {
+        await api('answerCallbackQuery', { callback_query_id: cb.id, text: `Connected: ${b.label}` });
+        const m = connectMenu(userId);
+        await api('editMessageText', { chat_id: chat, message_id: cb.message.message_id, text: m.text, ...m.extra });
+        return send(chat, b.id === 'demo' ? 'Demo account ready: $100k of simulated money. Try /board or "buy 5 AMD".' : `Connected to ${b.label}. Try /pos.`);
+      }
+      const { isNew, count } = store.joinWaitlist(b.id, userId);
+      await api('answerCallbackQuery', { callback_query_id: cb.id, text: isNew ? 'Added to the waitlist' : 'Already on the waitlist' });
+      return send(chat, `${b.label} is coming soon. You're on the waitlist (${count} ${count === 1 ? 'trader' : 'traders'} so far) and we'll message you here when it's live.\n\nUntil then you're on: ${labelOf(accounts.brokerOf(userId))}.`);
+    }
+
+    const engine = accounts.engine(userId);
+    const res = act === 'ok' ? await engine.confirm(arg) : engine.cancel(arg);
     await api('answerCallbackQuery', { callback_query_id: cb.id, text: act === 'ok' ? (res.ok ? 'Sent' : res.error) : 'Cancelled' });
-    await api('editMessageReplyMarkup', { chat_id: cb.message.chat.id, message_id: cb.message.message_id, reply_markup: { inline_keyboard: [] } });
-    if (act === 'ok' && !res.ok) await send(cb.message.chat.id, `✋ ${res.error}`);
+    await api('editMessageReplyMarkup', { chat_id: chat, message_id: cb.message.message_id, reply_markup: { inline_keyboard: [] } });
+    if (act === 'ok' && !res.ok) await send(chat, `✋ ${res.error}`);
   }
+
+  // Command menu in Telegram's "/" picker
+  api('setMyCommands', {
+    commands: [
+      { command: 'connect', description: 'Choose your broker account' },
+      { command: 'board', description: 'Watchlist movers and earnings' },
+      { command: 'pos', description: 'Positions and P&L' },
+      { command: 'watch', description: 'Add tickers: /watch NVDA AMD' },
+      { command: 'cap', description: 'Daily loss cap: /cap 500' },
+      { command: 'alert', description: 'Price alert: /alert NVDA > 190' },
+      { command: 'help', description: 'All commands' },
+    ],
+  }).catch(() => {});
 
   let offset = 0;
   let stopped = false;
@@ -130,6 +186,7 @@ export function startTelegram({ token, engine, store }) {
   return () => { stopped = true; };
 }
 
+const labelOf = (id) => (BROKERS.find((b) => b.id === id)?.label || id).replace(' ($100k simulated)', '');
 const fmtPct = (n) => `${n >= 0 ? '+' : ''}${n.toFixed(1)}%`;
 const fmtUsd = (n) => `${n >= 0 ? '+' : '-'}$${Math.abs(n).toFixed(0)}`;
 const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');

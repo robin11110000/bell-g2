@@ -4,9 +4,8 @@ import { createServer } from 'node:http';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 import { loadEnv } from './env.js';
-import { makeBroker } from './broker.js';
 import { Store } from './store.js';
-import { Engine } from './engine.js';
+import { Accounts, OWNER } from './accounts.js';
 import { transcribe } from './stt.js';
 import { startTelegram } from './telegram.js';
 
@@ -16,9 +15,11 @@ const env = process.env;
 
 const PORT = Number(env.PORT || 8787);
 const TOKEN = env.BELL_TOKEN || '';
-const store = new Store(env.BELL_DATA || join(here, '..', 'data', 'settings.json'));
-const broker = makeBroker(env);
-const engine = new Engine({ broker, store, env });
+const store = new Store(env.BELL_DATA || join(here, '..', 'data', 'store.json'));
+const accounts = new Accounts({ store, env });
+// The glasses belong to the owner of this server.
+const glasses = () => accounts.engine(OWNER);
+glasses();
 
 const MAX_AUDIO_BYTES = 16000 * 2 * 20; // 20 s of 16 kHz int16
 
@@ -52,20 +53,20 @@ async function json(req) {
 }
 
 const routes = {
-  'GET /health': async () => ({ ok: true, broker: broker.name, stt: !!(env.STT_API_KEY || env.OPENAI_API_KEY), telegram: !!env.TELEGRAM_BOT_TOKEN }),
-  'GET /api/board': () => engine.board(),
-  'GET /api/positions': () => engine.positionsView(),
-  'GET /api/events': (req, url) => ({ events: engine.eventsSince(Number(url.searchParams.get('since') || 0)) }),
-  'POST /api/prepare': async (req) => engine.prepare(String((await json(req)).text || '').slice(0, 200)),
+  'GET /health': async () => ({ ok: true, broker: glasses().broker.name, telegramUsers: store.users().filter((u) => u.startsWith("tg:")).length, waitlist: store.waitlistCounts(), stt: !!(env.STT_API_KEY || env.OPENAI_API_KEY), telegram: !!env.TELEGRAM_BOT_TOKEN }),
+  'GET /api/board': () => glasses().board(),
+  'GET /api/positions': () => glasses().positionsView(),
+  'GET /api/events': (req, url) => ({ events: glasses().eventsSince(Number(url.searchParams.get('since') || 0)) }),
+  'POST /api/prepare': async (req) => glasses().prepare(String((await json(req)).text || '').slice(0, 200)),
   'POST /api/voice': async (req) => {
     const pcm = await readBody(req, MAX_AUDIO_BYTES);
     if (pcm.length < 3200) return { ok: false, error: 'Too short. Hold and speak.' };
     const text = await transcribe(pcm, env);
     if (!text) return { ok: false, error: 'Did not catch that' };
-    return engine.prepare(text);
+    return glasses().prepare(text);
   },
-  'POST /api/confirm': async (req) => engine.confirm(String((await json(req)).id || '')),
-  'POST /api/cancel': async (req) => engine.cancel(String((await json(req)).id || '')),
+  'POST /api/confirm': async (req) => glasses().confirm(String((await json(req)).id || '')),
+  'POST /api/cancel': async (req) => glasses().cancel(String((await json(req)).id || '')),
 };
 
 const server = createServer(async (req, res) => {
@@ -85,11 +86,16 @@ const server = createServer(async (req, res) => {
 });
 
 server.listen(PORT, () => {
-  console.log(`Bell backend on :${PORT} · broker=${broker.name} · auth=${TOKEN ? 'on' : 'OFF'}`);
+  console.log(`Bell backend on :${PORT} · broker=${glasses().broker.name} · auth=${TOKEN ? 'on' : 'OFF'}`);
   if (!TOKEN) console.warn('  BELL_TOKEN is not set: anyone who can reach this port can place paper orders.');
 });
 
-if (env.TELEGRAM_BOT_TOKEN) startTelegram({ token: env.TELEGRAM_BOT_TOKEN, engine, store });
+if (env.TELEGRAM_BOT_TOKEN) startTelegram({ token: env.TELEGRAM_BOT_TOKEN, accounts, store });
+
+// Wake up every account with pending alerts so they keep firing after a restart.
+for (const id of store.users()) {
+  if (store.user(id).get('alerts').some((a) => !a.fired)) accounts.engine(id);
+}
 
 const TICK_MS = Number(env.TICK_MS || 5000);
-setInterval(() => engine.tick().catch((e) => console.warn('[tick]', e.message)), TICK_MS);
+setInterval(() => accounts.tickAll(), TICK_MS);

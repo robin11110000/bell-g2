@@ -25,7 +25,9 @@ The first 30 minutes after the US open are when retail traders are most glued to
 | UX for display and voice | Fixed-width rows sized for 576×288, one thing per screen, no colour cues needed |
 | Business and safety | Paper only, read-back on every order, 45 s expiry, a daily loss cap, a max order size, risk re-checked at send time, and no API keys in the glasses app |
 
-**Business model:** a $12/month subscription for active retail traders, plus broker referral revenue later (Interactive Brokers, Alpaca, tastytrade). The loss cap and the read-back are the reason to pay: they are the discipline features prop firms and trading coaches already sell.
+**Who it's for:** G2 sells mainly in the US and Europe, at $599 plus the ring, to professionals and early adopters. The traders among them who would pay for a market-open tool are active traders, and the broker those people share across the US, Europe and the UAE is Interactive Brokers, which is also the stock broker this track names. Casual-investor apps like Robinhood don't allow third-party trading. Bell's broker layer is a plug-in (`server/broker.js`), so IBKR is the first live integration, and the hackathon build runs on a paper sandbox.
+
+**Business model:** a $12/month subscription for active retail traders, plus broker referral revenue later (Interactive Brokers, Schwab, Alpaca). The loss cap and the read-back are the reason to pay: they are the discipline features prop firms and trading coaches already sell.
 
 ## Architecture
 
@@ -87,7 +89,18 @@ The server only talks to Alpaca's **paper** trading endpoint. There is no live t
 
 ### Telegram commands
 
-**Try it: [@belleairbot](https://t.me/belleairbot).** It is a shared demo: everyone trades one simulated portfolio, and it is online while the demo server is running.
+**Try it: [@belleairbot](https://t.me/belleairbot).** Every Telegram user gets their own $100k demo account, watchlist, loss cap and alerts. The bot is online while the demo server is running.
+
+`/connect` picks the account Bell trades through:
+
+| Broker | Status |
+|---|---|
+| Demo account ($100k simulated) | live for everyone |
+| Alpaca (paper) | live for the server owner; per-user OAuth with the hosted version |
+| Interactive Brokers | waitlist, first live integration |
+| Schwab / thinkorswim, Webull, Trading 212 | waitlist |
+
+The waitlist buttons record which brokers real traders ask for (`GET /health` shows the counts). The bot never asks for passwords or API keys in chat. Live brokers will connect through the broker's own sign-in page.
 
 `/board` `/pos` `/watch NVDA AMD` `/unwatch TSLA` `/cap 500` `/alert NVDA > 190` `/alerts`. You can also send a plain-text order and confirm it with a button.
 
