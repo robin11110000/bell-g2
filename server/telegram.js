@@ -6,6 +6,7 @@ import { readback } from './engine.js';
 
 const HELP = [
   'Bell: your US market open on Even G2 (paper trading)',
+  'Shared demo: everyone here trades one simulated portfolio.',
   '',
   '/board: watchlist movers and earnings',
   '/pos: positions and P&L',
@@ -26,11 +27,14 @@ export function startTelegram({ token, engine, store }) {
   const allowed = (process.env.TELEGRAM_ALLOWED_USER || '').trim();
   const send = (chat_id, text, extra = {}) => api('sendMessage', { chat_id, text, ...extra });
 
+  // Shared demo: everyone who has used the bot gets fills, alerts and risk warnings.
+  const chats = () => store.get('telegramChats') || [];
+  const subscribe = (chat) => {
+    if (!chats().includes(chat)) store.set('telegramChats', [...chats(), chat].slice(-200));
+  };
   engine.onEvent((e) => {
-    const chat = store.get('telegramChatId');
-    if (!chat) return;
     const icon = { alert: '🔔', fill: '✅', order: '📨', risk: '⚠️' }[e.type] || '•';
-    send(chat, `${icon} ${e.text}`);
+    for (const chat of chats()) send(chat, `${icon} ${e.text}`).catch(() => {});
   });
 
   async function handle(msg) {
@@ -38,12 +42,11 @@ export function startTelegram({ token, engine, store }) {
     if (allowed && String(msg.from?.id) !== allowed && msg.from?.username !== allowed) {
       return send(chat, 'This Bell server is private.');
     }
-    if (!store.get('telegramChatId')) store.set('telegramChatId', chat);
+    subscribe(chat);
     const text = (msg.text || '').trim();
     const [cmd, ...args] = text.split(/\s+/);
     switch (cmd.split('@')[0]) {
       case '/start':
-        store.set('telegramChatId', chat);
         return send(chat, HELP);
       case '/help':
         return send(chat, HELP);
@@ -71,7 +74,7 @@ export function startTelegram({ token, engine, store }) {
       }
       case '/cap': {
         const n = Number(args[0]);
-        if (!(n > 0)) return send(chat, `Daily loss cap is $${store.get('dailyLossCap')}. Usage: /cap 500`);
+        if (!(n >= 50 && n <= 5000)) return send(chat, `Daily loss cap is $${store.get('dailyLossCap')}. Usage: /cap 500 (50 to 5000)`);
         store.set('dailyLossCap', n);
         return send(chat, `Daily loss cap set to $${n}. New risk is blocked once you are down that much today.`);
       }

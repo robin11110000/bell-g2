@@ -87,6 +87,8 @@ The server only talks to Alpaca's **paper** trading endpoint. There is no live t
 
 ### Telegram commands
 
+**Try it: [@belleairbot](https://t.me/belleairbot).** It is a shared demo: everyone trades one simulated portfolio, and it is online while the demo server is running.
+
 `/board` `/pos` `/watch NVDA AMD` `/unwatch TSLA` `/cap 500` `/alert NVDA > 190` `/alerts`. You can also send a plain-text order and confirm it with a button.
 
 ## Tests

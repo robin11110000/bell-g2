@@ -7,7 +7,7 @@ const DEFAULTS = {
   dailyLossCap: 500,
   maxOrderValue: 10000,
   alerts: [], // { id, symbol, op: '>' | '<', price, fired: false }
-  telegramChatId: null,
+  telegramChats: [],
 };
 
 export class Store {
