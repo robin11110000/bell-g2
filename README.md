@@ -10,7 +10,37 @@ The first 30 minutes after the US open are when retail traders are most glued to
 - **Read back, then one tap:** the glasses show `BUY 10 NVDA LMT 176.20 · ~$1,762 · loss room $412`. A tap confirms and a double tap cancels. Nothing is sent without that tap, and an unconfirmed order expires after 45 s.
 - **Daily loss cap:** once you are down your cap for the day, Bell blocks new risk and only lets you reduce positions. It shows "loss room" at all times.
 - **Telegram companion:** set your watchlist, cap and price alerts from Telegram, type orders in chat with Confirm and Cancel buttons, and get fills, alerts and loss-cap warnings. Telegram still reaches you when the glasses app is closed, which G2 can't do.
-- **Paper trading only:** Alpaca paper trading with real market data. With no keys it runs on built-in simulated data, so anyone can try it in two minutes.
+- **Stocks and crypto on one board:** BTC and ETH come live from **Binance** next to your stocks.
+- **Paper trading only:** a $100k demo account by default, with no keys needed. Crypto orders fill at the live Binance price. Connect **Interactive Brokers** (paper), Binance Spot Testnet or Alpaca paper when you have keys.
+
+## For judges: evaluate in 2 minutes
+
+```bash
+git clone https://github.com/robin11110000/bell-g2 && cd bell-g2
+npm install
+npm test            # 15 tests: order parser, risk rules, per-user Telegram bot, live Binance quotes
+npm run server      # backend on :8787, demo mode, no keys needed
+npm run dev         # glasses app on :5173 (browser preview: Enter = tap, Backspace = double tap)
+npm run sim         # same app in the Even Hub simulator
+```
+
+Then type `buy 0.02 bitcoin` or `buy 10 NVDA limit 2 under` in the phone panel. You get a read-back on the glasses, and a tap sends it. `buy 500 TSLA` shows the risk guard.
+
+**Telegram:** [@belleairbot](https://t.me/belleairbot), while the demo server is up. Every user gets their own demo account.
+
+## Track apps and integration status
+
+We list exactly what is verified, so nothing here is overstated.
+
+| App | What Bell does with it | Status |
+|---|---|---|
+| **Binance** | Live crypto quotes (BTC, ETH, SOL, ...) on the glasses board and in Telegram, from the public market-data API. Demo orders fill at the live Binance price. | **Working and tested** (`test/binance.test.js` hits the live API) |
+| **Binance Spot Testnet** | Signed order routing (`server/binance.js`) when `BINANCE_TESTNET_KEY/SECRET` are set | Implemented, not run against testnet keys yet |
+| **Interactive Brokers** | Full adapter on the Client Portal Web API: accounts, positions, P&L, snapshots, orders with IBKR's confirmation replies (`server/ibkr.js`) | Implemented to the published API, **not yet verified** against a live gateway (no IBKR account during the week) |
+| **Telegram** | Companion bot: per-user accounts, `/connect`, watchlist, loss cap, alerts, orders with a confirm button, notifications | **Working**, tested live and in `test/telegram.test.js` |
+| Alpaca (extra) | US stock quotes and paper orders | Implemented; optional |
+
+**Not verified yet:** voice on real G2 hardware (speech-to-text needs a Whisper-compatible key), and running on physical glasses. The app uses the official Even Hub SDK 0.0.16 and was exercised in the browser preview.
 
 | Confirm an order | Positions |
 |---|---|
@@ -36,7 +66,10 @@ The first 30 minutes after the US open are when retail traders are most glued to
                         │  HTTPS, Bearer token
                         ▼
                   Bell server (server/, Node 20, zero runtime deps)
-                   ├─ broker.js     Alpaca paper trading + market data │ offline simulator
+                   ├─ broker.js     demo broker (simulated) │ Alpaca paper
+                   ├─ binance.js    Binance live quotes │ Spot Testnet orders
+                   ├─ ibkr.js       Interactive Brokers Client Portal API
+                   ├─ accounts.js   one account per user, /connect broker picker
                    ├─ intent.js     deterministic voice → order parser (no LLM on the money path)
                    ├─ risk.js       loss cap, max order value, buying power
                    ├─ engine.js     board, positions, prepare → confirm, alerts, fills
@@ -121,3 +154,19 @@ npm run build   # typecheck + bundle
 ## License
 
 MIT
+
+## Built during the hackathon
+
+Everything in this repo was written during the build week (Nov 23–29, 2026). What existed before and is used as-is:
+
+- [Even Hub SDK](https://www.npmjs.com/package/@evenrealities/even_hub_sdk) `@evenrealities/even_hub_sdk`, the Even Hub CLI and the simulator
+- Vite and TypeScript (dev tooling). The server has **zero runtime dependencies**.
+- Public APIs: Binance market data, Telegram Bot API, Interactive Brokers Client Portal API, Alpaca, Finnhub, and OpenAI-compatible Whisper
+
+## Feature requests (for the API teams)
+
+1. **Even Hub SDK:** a way to show a short heads-up banner while another app is in the foreground. A price alert or order fill can't reach the glasses when Bell isn't open, which is why it goes to Telegram today.
+2. **Even Hub SDK:** on-device speech-to-text, or a streaming transcription hook. Every app has to ship raw PCM to its own Whisper server, which adds latency to a voice order.
+3. **Interactive Brokers:** an OAuth flow for retail third-party apps without vendor onboarding. Today a user must run the Client Portal Gateway locally and log in daily.
+4. **Binance:** a paper-trading mode on the main account, not a separate testnet with different keys and balances.
+5. **Telegram:** bot-initiated messages that can carry a confirm button with a server-enforced expiry. We emulate it with signed, 45-second order IDs.
