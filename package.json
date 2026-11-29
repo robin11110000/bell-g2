@@ -1,0 +1,29 @@
+{
+  "name": "bell-g2",
+  "version": "0.1.0",
+  "scripts": {
+    "dev": "vite",
+    "server": "node server/index.js",
+    "build": "tsc && vite build",
+    "typecheck": "tsc",
+    "test": "node --test test/*.test.js",
+    "pack": "npm run build && evenhub pack app.json dist -o bell.ehpk",
+    "sim": "npx @evenrealities/evenhub-simulator@0.9.5 http://localhost:5173",
+    "qr": "evenhub qr"
+  },
+  "license": "MIT",
+  "description": "Bell: the US market open on Even Realities G2. Pre-open movers, earnings, live P&L, voice orders with read-back and one-tap confirm, Telegram companion. Paper trading.",
+  "dependencies": {
+    "@evenrealities/even_hub_sdk": "^0.0.16"
+  },
+  "devDependencies": {
+    "@evenrealities/evenhub-cli": "^0.2.0",
+    "typescript": "^5.6.3",
+    "vite": "^5.4.10"
+  },
+  "type": "module",
+  "private": true,
+  "engines": {
+    "node": ">=20"
+  }
+}

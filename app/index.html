@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Bell for Even G2</title>
+  </head>
+  <body>
+    <main>
+      <header>
+        <h1>Bell</h1>
+        <p class="tag">The US market open on your Even G2. Paper trading.</p>
+        <p id="status" class="status">connecting...</p>
+      </header>
+
+      <section class="glass-wrap" aria-label="Glasses display">
+        <div id="preview" class="glass" aria-live="polite"></div>
+        <p id="mode" class="hint"></p>
+      </section>
+
+      <section class="card">
+        <h2>Type an order</h2>
+        <form id="orderForm">
+          <input id="order" autocomplete="off" placeholder='buy 10 NVDA limit 5 under' />
+          <button type="submit">Send to glasses</button>
+        </form>
+        <div class="row-btns">
+          <button id="confirmBtn" type="button">Confirm</button>
+          <button id="cancelBtn" type="button" class="ghost">Cancel / back</button>
+        </div>
+        <p class="hint">Same read-back and tap-to-confirm as voice. Nothing is sent until you confirm.</p>
+      </section>
+
+      <section class="card">
+        <h2>Backend</h2>
+        <label>Server URL <input id="api" autocomplete="off" /></label>
+        <label>Access token <input id="token" type="password" autocomplete="off" /></label>
+        <button id="save" type="button">Save and reconnect</button>
+      </section>
+
+      <section class="card">
+        <h2>Activity</h2>
+        <ul id="log"></ul>
+      </section>
+    </main>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
