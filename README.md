@@ -169,4 +169,4 @@ Everything in this repo was written during the build week (Nov 23–29, 2026). W
 2. **Even Hub SDK:** on-device speech-to-text, or a streaming transcription hook. Every app has to ship raw PCM to its own Whisper server, which adds latency to a voice order.
 3. **Interactive Brokers:** an OAuth flow for retail third-party apps without vendor onboarding. Today a user must run the Client Portal Gateway locally and log in daily.
 4. **Binance:** a paper-trading mode on the main account, not a separate testnet with different keys and balances.
-5. **Telegram:** bot-initiated messages that can carry a confirm button with a server-enforced expiry. We emulate it with signed, 45-second order IDs.
+5. **Telegram:** bot-initiated messages that can carry a confirm button with a server-enforced expiry. Bell emulates it with server-side order IDs that expire after 45 seconds.
