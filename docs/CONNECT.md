@@ -1,6 +1,4 @@
-# Connect your broker (SnapTrade), `snaptrade` branch
-
-Post-deadline work, kept off `main` so the judged submission is unchanged.
+# Connect your broker (SnapTrade)
 
 G2 buyers mostly hold accounts at **Robinhood, Schwab or Fidelity** (US) and **Trading 212 or Interactive Brokers** (Europe). Robinhood and Fidelity have no public trading API, so Bell connects through **SnapTrade**. The user signs in on the broker's own page through SnapTrade's Connection Portal, and Bell never sees their password.
 
