@@ -11,13 +11,15 @@
 //   ibkr, schwab, ...  listed in /connect with a waitlist so we measure demand
 import { AlpacaBroker, MockBroker } from './broker.js';
 import { Engine } from './engine.js';
+import { withBinance } from './binance.js';
+import { IbkrBroker } from './ibkr.js';
 
 export const OWNER = 'owner';
 
 export const BROKERS = [
   { id: 'demo', label: 'Demo account ($100k simulated)', status: 'live' },
   { id: 'alpaca', label: 'Alpaca (paper)', status: 'owner' },
-  { id: 'ibkr', label: 'Interactive Brokers', status: 'waitlist' },
+  { id: 'ibkr', label: 'Interactive Brokers', status: 'owner' },
   { id: 'schwab', label: 'Schwab / thinkorswim', status: 'waitlist' },
   { id: 'webull', label: 'Webull', status: 'waitlist' },
   { id: 'trading212', label: 'Trading 212', status: 'waitlist' },
@@ -45,6 +47,7 @@ export class Accounts {
   canUse(userId, brokerId) {
     if (brokerId === 'demo') return true;
     if (brokerId === 'alpaca') return userId === OWNER && this.alpacaAvailable();
+    if (brokerId === 'ibkr') return userId === OWNER && !!this.env.IBKR_GATEWAY_URL;
     return false;
   }
 
@@ -52,6 +55,7 @@ export class Accounts {
   brokerOf(userId) {
     const u = this.store.user(userId);
     const fresh = !this.store.data.users[userId]?.brokerChosen;
+    if (fresh && userId === OWNER && this.env.IBKR_GATEWAY_URL) return 'ibkr';
     if (fresh && userId === OWNER && this.alpacaAvailable()) return 'alpaca';
     const b = u.get('broker');
     return this.canUse(userId, b) ? b : 'demo';
@@ -70,9 +74,13 @@ export class Accounts {
     const brokerId = this.brokerOf(userId);
     const cached = this.engines.get(userId);
     if (cached && cached.broker === brokerId) return cached.engine;
-    const broker = brokerId === 'alpaca'
+    const stock = brokerId === 'alpaca'
       ? new AlpacaBroker({ keyId: this.env.ALPACA_KEY_ID, secret: this.env.ALPACA_SECRET_KEY, feed: this.env.ALPACA_FEED || 'iex' })
-      : new MockBroker();
+      : brokerId === 'ibkr'
+        ? new IbkrBroker({ base: this.env.IBKR_GATEWAY_URL, account: this.env.IBKR_ACCOUNT_ID })
+        : new MockBroker();
+    // Crypto symbols (BTC, ETH, ...) are always quoted from Binance.
+    const broker = withBinance(stock, this.env);
     const engine = new Engine({ broker, store: this.store.user(userId), env: this.env });
     engine.onEvent((e) => this.listeners.forEach((fn) => fn(userId, e)));
     this.engines.set(userId, { broker: brokerId, engine });

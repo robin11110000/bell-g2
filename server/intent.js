@@ -8,6 +8,7 @@ const NAME_TO_TICKER = {
   amd: 'AMD', intel: 'INTC', palantir: 'PLTR', coinbase: 'COIN', spy: 'SPY',
   qqq: 'QQQ', broadcom: 'AVGO', 'super micro': 'SMCI', supermicro: 'SMCI',
   microstrategy: 'MSTR', strategy: 'MSTR', uber: 'UBER', shopify: 'SHOP',
+  bitcoin: 'BTC', ether: 'ETH', ethereum: 'ETH', solana: 'SOL', dogecoin: 'DOGE', ripple: 'XRP',
   disney: 'DIS', boeing: 'BA', 'jp morgan': 'JPM', jpmorgan: 'JPM', walmart: 'WMT',
 };
 

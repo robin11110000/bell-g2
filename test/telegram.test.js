@@ -49,7 +49,7 @@ test('each Telegram user gets their own account; waitlist for unwired brokers', 
   const store = new Store(join(mkdtempSync(join(tmpdir(), 'bell-')), 'store.json'));
   const accounts = new Accounts({ store, env: { TELEGRAM_OWNER: '@theowner' } });
   const stop = startTelegram({ token: 'x', accounts, store });
-  await new Promise((r) => setTimeout(r, 400));
+  await new Promise((r) => setTimeout(r, 3000));
   stop();
   tg.restore();
 

@@ -113,6 +113,15 @@ export class MockBroker {
     this.fills = [];
     this.pending = [];
     this.t0 = Date.now();
+    this.external = new Set(); // symbols priced by a live feed (Binance), not simulated
+  }
+
+  /** Use a live quote (e.g. from Binance) instead of the simulation for this symbol. */
+  setExternal(q) {
+    this.external.add(q.symbol);
+    this.prices.set(q.symbol, q.last);
+    this.prev.set(q.symbol, q.prevClose);
+    this.open.set(q.symbol, q.prevClose);
   }
 
   #seed(s) {
@@ -127,6 +136,7 @@ export class MockBroker {
 
   #tick() {
     for (const [s, p] of this.prices) {
+      if (this.external.has(s)) continue;
       const drift = (Math.random() - 0.5) * 0.004 * p;
       this.prices.set(s, Math.max(0.5, Math.round((p + drift) * 100) / 100));
     }

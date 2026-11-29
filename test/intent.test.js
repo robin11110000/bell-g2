@@ -81,3 +81,9 @@ test('risk: max order value and buying power', () => {
   assert.equal(ok.ok, true);
   assert.equal(ok.lossRoom, 400);
 });
+
+test('crypto names map to Binance symbols, fractional qty', () => {
+  const r = parseIntent('buy 0.05 bitcoin', { watchlist: ['BTC'] });
+  assert.equal(r.intent.symbol, 'BTC');
+  assert.equal(r.intent.qty, 0.05);
+});

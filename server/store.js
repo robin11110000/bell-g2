@@ -3,7 +3,7 @@ import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
 
 export const USER_DEFAULTS = {
-  watchlist: ['NVDA', 'AAPL', 'TSLA', 'AMD', 'PLTR', 'COIN', 'SPY'],
+  watchlist: ['NVDA', 'AAPL', 'TSLA', 'AMD', 'PLTR', 'SPY', 'BTC', 'ETH'],
   dailyLossCap: 500,
   maxOrderValue: 10000,
   alerts: [], // { id, symbol, op: '>' | '<', price, fired: false }
