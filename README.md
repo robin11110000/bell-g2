@@ -43,7 +43,7 @@ We list exactly what is verified, so nothing here is overstated.
 
 **Verified in the official Even Hub simulator** (0.9.5, automation API): board, detail, list scrolling, hold-to-talk mic capture, read-back, confirm, the Binance crypto fill, the risk block and positions. `scripts/sim-e2e.mjs` replays the whole flow and saves every glasses frame. It caught two real bugs, which are fixed: a page re-create after a WebView reload, and the click index after scrolling.
 
-**Demo video:** [docs/demo.webm](docs/demo.webm), recorded from the simulator's glasses framebuffer.
+**Demo video:** [watch (1:45)](https://cdn.jsdelivr.net/gh/robin11110000/bell-g2@0a8da1f/docs/demo.webm), recorded from the simulator's glasses framebuffer ([file](docs/demo.webm)).
 
 **Not verified yet:** speech-to-text end to end (needs a Whisper-compatible key; the mic audio does reach the app in the simulator), and physical G2 hardware.
 
